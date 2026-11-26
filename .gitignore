@@ -20,3 +20,6 @@ trading-agent/data/holdings.csv
 trading-agent/data/favorites.json
 trading-agent/data/watchlist_snapshot.csv
 trading-agent/data/last_update.txt
+
+# --- Eigene Merkliste Jobsuche (Landing-Server) ---
+basel-ai-landing/data/

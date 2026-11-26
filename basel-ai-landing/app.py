@@ -19,6 +19,8 @@ Routen:
                   Dateien unveraendert auch direkt per file:// im Klon.
   /02 Projekte/…, /10 Anhang/Podcasts/… -> Vault-Ordner fuer die
                   "../../"-Links der User Stories (Lektionen + Lern-Podcast).
+  GET/PUT /api/jobsuche/favoriten -> eigene Merkliste der Jobsuche-Seite
+                  (JSON-Liste von URLs, gespeichert in data/, gitignored)
   /<Pfad>      -> beliebige Datei aus dem Basel-AI-Ordner inkl. Unterordner
                   (nur erlaubte Endungen, kein Pfad-Traversal) — damit
                   funktionieren die relativen Links des Kurs-Katalogs auf
@@ -27,6 +29,7 @@ Routen:
 """
 from __future__ import annotations
 
+import json
 import os
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -60,6 +63,17 @@ MOUNTS = {
     "/02 Projekte": _VAULT / "02 Projekte",
     "/10 Anhang/Podcasts": _VAULT / "10 Anhang" / "Podcasts",
 }
+# Eigene Merkliste der Jobsuche-Seite (Stern pro Stelle, Schluessel = URL
+# der Ausschreibung). Liegt lokal im Dashboard-Repo und ist gitignored —
+# bewusst nicht im Vault, damit der Auto-Pull des Vaults nicht an einer
+# lokal geaenderten Datei haengen bleibt. Handy und PC teilen sich die
+# Liste, weil beide denselben Server ansprechen.
+FAV_API = "/api/jobsuche/favoriten"
+FAV_FILE = Path(
+    os.environ.get("JOB_FAV_FILE", Path(__file__).resolve().parent / "data" / "jobsuche_favoriten.json")
+)
+FAV_MAX_BYTES = 64 * 1024
+
 CONTENT_TYPES = {
     ".html": "text/html; charset=utf-8",
     ".css": "text/css; charset=utf-8",
@@ -84,8 +98,54 @@ CONTENT_TYPES = {
 
 
 class LandingHandler(BaseHTTPRequestHandler):
+    def do_PUT(self) -> None:
+        path = urllib.parse.unquote(self.path.split("?", 1)[0])
+        if path != FAV_API:
+            self._not_found()
+            return
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            length = -1
+        if not 0 < length <= FAV_MAX_BYTES:
+            self._json(400, {"error": "Ungueltige Groesse"})
+            return
+        try:
+            data = json.loads(self.rfile.read(length).decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            self._json(400, {"error": "Kein gueltiges JSON"})
+            return
+        # Nur eine Liste von Ausschreibungs-URLs (http/https) annehmen.
+        if not isinstance(data, list) or not all(
+            isinstance(u, str) and len(u) <= 500 and u.startswith(("https://", "http://")) for u in data
+        ):
+            self._json(400, {"error": "Erwartet: Liste von URLs"})
+            return
+        favs = sorted(set(data))
+        FAV_FILE.parent.mkdir(parents=True, exist_ok=True)
+        tmp = FAV_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(favs, ensure_ascii=False, indent=1), encoding="utf-8")
+        tmp.replace(FAV_FILE)
+        self._json(200, favs)
+
+    def _json(self, status: int, payload) -> None:
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self) -> None:
         path = urllib.parse.unquote(self.path.split("?", 1)[0])
+        if path == FAV_API:
+            try:
+                favs = json.loads(FAV_FILE.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                favs = []
+            self._json(200, favs)
+            return
         if path.startswith("/favicon.ico"):
             self.send_response(204)
             self.end_headers()

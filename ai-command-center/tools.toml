@@ -49,6 +49,13 @@ desc = "Energy Management · Doku (Haupt-Cockpit) → Live-Vergleich EMS ↔ EVC
 status = "aktiv"
 
 [[tool]]
+name = "Jobsuche Nürnberg"
+icon = "💼"
+url = "http://localhost:8502/02%20Projekte/Jobsuche%20Industrie%20N%C3%BCrnberg.html"
+desc = "Top 50 Stellen · Filter, Infos, Links zur Ausschreibung"
+status = "aktiv"
+
+[[tool]]
 name = "Neues Tool"
 icon = "➕"
 url = ""

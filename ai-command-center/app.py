@@ -459,7 +459,7 @@ def scan_section() -> None:
     st.markdown(f"<div>{rows}</div>", unsafe_allow_html=True)
     st.caption(
         f"Die letzten {len(res.entries)} von {res.total} Bewegungen · "
-        f"Ziel = Personen-Inbox + Typ-Unterordner · Vollständiges Logbuch: {res.path}"
+        f"Ziel = Personen-Inbox (flach) · Vollständiges Logbuch: {res.path}"
     )
 
 

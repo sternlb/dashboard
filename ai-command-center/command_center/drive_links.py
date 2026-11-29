@@ -52,7 +52,24 @@ def _resolve(con: sqlite3.Connection, parts: list[str]) -> list[str | None]:
 
 
 def drive_links(folder: str, filename: str) -> tuple[str, str]:
-    """(Datei-URL, Ordner-URL) — jeweils "" wenn nicht auflösbar."""
+    """(Datei-URL, Ordner-URL) — jeweils "" wenn nicht auflösbar.
+
+    Seit 29.11.2026 ist die Personen-Inbox flach: die Dateien aus den alten
+    Typ-Unterordnern (…\\Inbox\\Bank\\x.pdf) liegen jetzt direkt in der Inbox,
+    ältere Logbuch-Zeilen zeigen aber noch den alten Pfad. Findet sich die
+    Datei dort nicht, wird deshalb eine Ebene höher in der Inbox gesucht.
+    """
+    file_url, folder_url = _drive_links(folder, filename)
+    if filename and not file_url and folder:
+        old = PureWindowsPath(folder)
+        if old.parent.name == "Inbox":
+            moved = _drive_links(str(old.parent), filename)
+            if moved[0]:
+                return moved
+    return file_url, folder_url
+
+
+def _drive_links(folder: str, filename: str) -> tuple[str, str]:
     if not folder:
         return "", ""
     # Drive-Root ("Meine Ablage") + Unterordner, ohne Laufwerksbuchstaben.
